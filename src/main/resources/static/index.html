@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <title>Spring Boot WebSocket Chat</title>
+
+    <!-- SockJS and STOMP.js libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.5.1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        #chat { border: 1px solid #ccc; padding: 10px; height: 300px; overflow-y: auto; }
+        #message { width: 70%; }
+        #name { width: 20%; }
+        button:disabled { background: #ccc; }
+    </style>
+</head>
+<body>
+    <h2>WebSocket Chat App</h2>
+
+    <div id="chat"></div><br/>
+
+    <input id="name" placeholder="Your name" />
+    <input id="message" placeholder="Type your message..." />
+    <button id="sendBtn" onclick="sendMessage()" disabled>Send</button>
+
+    <script>
+        let stompClient = null;
+        let connected = false;
+
+        function connect() {
+            const socket = new SockJS('/chat');
+            stompClient = Stomp.over(socket);
+            stompClient.connect({}, function(frame) {
+                connected = true;
+                document.getElementById('sendBtn').disabled = false;
+                console.log('Connected: ' + frame);
+
+                stompClient.subscribe('/topic/messages', function(messageOutput) {
+                    const msg = JSON.parse(messageOutput.body);
+                    showMessage(msg.sender + ": " + msg.content);
+                });
+            }, function(error) {
+                console.error('STOMP error:', error);
+            });
+        }
+
+        function sendMessage() {
+            if (!connected) {
+                alert("Not connected yet.");
+                return;
+            }
+
+            const nameInput = document.getElementById("name");
+            const messageInput = document.getElementById("message");
+
+            const sender = nameInput.value.trim();
+            const content = messageInput.value.trim();
+
+            if (!sender) {
+                alert("Please enter your name.");
+                nameInput.focus();
+                return;
+            }
+            if (!content) {
+                alert("Please enter a message.");
+                messageInput.focus();
+                return;
+            }
+
+            stompClient.send("/app/sendMessage", {}, JSON.stringify({ sender: sender, content: content }));
+            messageInput.value = '';
+        }
+
+        function showMessage(message) {
+            const chat = document.getElementById("chat");
+            const div = document.createElement("div");
+            div.textContent = message;
+            chat.appendChild(div);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        window.onload = function() {
+            connect();
+        }
+    </script>
+</body>
+</html>
